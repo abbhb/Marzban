@@ -1,3 +1,30 @@
+export type SubscriptionClient = {
+  id: number;
+  user_agent: string;
+  client_name: string;
+  client_type: string | null;
+  device_name: string | null;
+  device_os: string | null;
+  device_id: string | null;
+  last_ip: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
+  request_count: number;
+};
+
+export type SubscriptionLink = {
+  id: number;
+  name: string;
+  issued_at: string;
+  expires_at: string | null;
+  ttl_seconds: number;
+  status: "active" | "expired" | "consumed" | "unavailable";
+  can_reveal: boolean;
+  clients: SubscriptionClient[];
+};
+
+export type SubscriptionLinkDetail = SubscriptionLink & { url: string };
+
 export type SubscriptionPlan = {
   local_node_selections?: Record<string, string[]>;
   group_members?: Record<string, string[]>;

@@ -69,10 +69,12 @@ from app.models.commerce import (
     WalletTransactionResponse,
 )
 from app.models.mgma import MgmaIssueResponse
+from app.models.subscription_links import SubscriptionLinkCreate, SubscriptionLinkDetail, SubscriptionLinkResponse
 from app.models.user import UserStatus
-from app.services import commerce, external_subscriptions, portal_security
+from app.services import commerce, external_subscriptions, portal_security, subscription_links
 from app.services.mgma import (
     MgmaConfigurationError,
+    MgmaTokenRejected,
     MgmaUserIneligible,
     build_public_subscription_url,
     issue_token,
@@ -360,6 +362,83 @@ def portal_purchase(
         raise HTTPException(status_code=409, detail="Idempotency-Key was already used for another request") from None
     _sync_proxy(bg, result)
     return _purchase_response(result)
+
+
+@router.get("/api/portal/subscription-links", response_model=List[SubscriptionLinkResponse])
+def portal_list_subscription_links(
+    response: Response,
+    db: Session = Depends(get_db),
+    account: PortalAccount = Depends(get_current_portal_account),
+):
+    response.headers.update(NO_STORE_HEADERS)
+    return subscription_links.list_links(db, account.proxy_user) if account.proxy_user else []
+
+
+@router.post("/api/portal/subscription-links", response_model=SubscriptionLinkDetail, status_code=201)
+def portal_create_subscription_link(
+    values: SubscriptionLinkCreate,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    account: PortalAccount = Depends(get_current_portal_account),
+):
+    response.headers.update(NO_STORE_HEADERS)
+    user = account.proxy_user
+    if user is None:
+        raise HTTPException(status_code=409, detail="No active subscription", headers=NO_STORE_HEADERS)
+    try:
+        link = subscription_links.create_link(db, user, values.name)
+        url = subscription_links.reveal_link(link, user, str(request.base_url))
+    except MgmaUserIneligible:
+        raise HTTPException(status_code=409, detail="Subscription is not active", headers=NO_STORE_HEADERS) from None
+    except MgmaConfigurationError:
+        raise HTTPException(status_code=503, detail="MGMA is not configured", headers=NO_STORE_HEADERS) from None
+    return SubscriptionLinkDetail(**subscription_links.link_response(link, user).model_dump(), url=url)
+
+
+@router.get("/api/portal/subscription-links/{link_id}", response_model=SubscriptionLinkDetail)
+def portal_reveal_subscription_link(
+    link_id: int,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    account: PortalAccount = Depends(get_current_portal_account),
+):
+    response.headers.update(NO_STORE_HEADERS)
+    user = account.proxy_user
+    link = subscription_links.get_link(db, user, link_id) if user else None
+    if link is None:
+        raise HTTPException(status_code=404, detail="Subscription link not found", headers=NO_STORE_HEADERS)
+    try:
+        url = subscription_links.reveal_link(link, user, str(request.base_url))
+    except MgmaTokenRejected:
+        raise HTTPException(status_code=409, detail="Subscription link is no longer active", headers=NO_STORE_HEADERS) from None
+    except MgmaConfigurationError:
+        raise HTTPException(status_code=503, detail="Subscription link is unavailable", headers=NO_STORE_HEADERS) from None
+    return SubscriptionLinkDetail(**subscription_links.link_response(link, user).model_dump(), url=url)
+
+
+@router.delete("/api/portal/subscription-links/{link_id}", status_code=204)
+def portal_delete_subscription_link(
+    link_id: int,
+    response: Response,
+    db: Session = Depends(get_db),
+    account: PortalAccount = Depends(get_current_portal_account),
+):
+    response.headers.update(NO_STORE_HEADERS)
+    user = account.proxy_user
+    if link_id == 0 and user and user.sub_access_token_digest:
+        revoke_token(db, user)
+        return
+    link = subscription_links.get_link(db, user, link_id) if user else None
+    if link is None:
+        raise HTTPException(status_code=404, detail="Subscription link not found", headers=NO_STORE_HEADERS)
+    db.delete(link)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
 
 @router.post("/api/portal/mgma", response_model=MgmaIssueResponse)

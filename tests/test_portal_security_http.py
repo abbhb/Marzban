@@ -7,7 +7,7 @@ import json
 import unittest
 from dataclasses import dataclass
 from typing import Optional
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from app import app
 from app.db import GetDB
@@ -42,6 +42,8 @@ class PortalSecurityHTTPTests(unittest.TestCase):
         *,
         payload: Optional[dict] = None,
         form: Optional[dict] = None,
+        extra_headers: Optional[dict[str, str]] = None,
+        application=app,
     ) -> ASGIResult:
         body = (
             json.dumps(payload).encode()
@@ -68,6 +70,7 @@ class PortalSecurityHTTPTests(unittest.TestCase):
                 response_body.extend(message.get("body", b""))
 
         headers = [(b"host", b"testserver")]
+        headers.extend((key.lower().encode(), value.encode()) for key, value in (extra_headers or {}).items())
         if payload is not None:
             headers.extend(
                 [
@@ -82,21 +85,22 @@ class PortalSecurityHTTPTests(unittest.TestCase):
                     (b"content-length", str(len(body)).encode()),
                 ]
             )
+        parsed = urlsplit(path)
         scope = {
             "type": "http",
             "asgi": {"version": "3.0", "spec_version": "2.3"},
             "http_version": "1.1",
             "method": method,
             "scheme": "http",
-            "path": path,
-            "raw_path": path.encode(),
-            "query_string": b"",
+            "path": parsed.path,
+            "raw_path": parsed.path.encode(),
+            "query_string": parsed.query.encode(),
             "root_path": "",
             "headers": headers,
             "client": (source_ip, 50000),
             "server": ("testserver", 80),
         }
-        asyncio.run(app(scope, receive, send))
+        asyncio.run(application(scope, receive, send))
         return ASGIResult(
             status_code=response_start["status"],
             headers={key.decode().lower(): value.decode() for key, value in response_start["headers"]},

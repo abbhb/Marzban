@@ -124,6 +124,9 @@ class User(Base):
     )
 
     portal_account = relationship("PortalAccount", back_populates="proxy_user", uselist=False)
+    subscription_links = relationship(
+        "SubscriptionAccessLink", back_populates="user", cascade="all, delete-orphan"
+    )
 
     @property
     def local_node_selections(self):
@@ -341,6 +344,52 @@ class SubscriptionRules(Base):
     id = Column(Integer, primary_key=True, default=1)
     rules = Column(JSON, nullable=True)
     revision = Column(Integer, nullable=False, default=1)
+
+
+class SubscriptionAccessLink(Base):
+    """An independently revocable portal subscription bearer."""
+
+    __tablename__ = "subscription_access_links"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(80), nullable=False, default="")
+    subscription_token = Column(String(43), nullable=False)
+    token_digest = Column(String(64), nullable=False, unique=True, index=True)
+    # Owners can explicitly reveal a link again; plaintext bearers are never
+    # persisted. Encryption uses a domain-separated key derived from the MGMA
+    # pepper, which must remain outside the database.
+    encrypted_token = Column(Text, nullable=False)
+    issued_at = Column(DateTime, nullable=False)
+    expires_at = Column(DateTime, nullable=True)
+    consumed_at = Column(DateTime, nullable=True)
+    ttl_seconds = Column(Integer, nullable=False)
+    user = relationship("User", back_populates="subscription_links")
+    clients = relationship(
+        "SubscriptionAccessClient", back_populates="link", cascade="all, delete-orphan"
+    )
+
+
+class SubscriptionAccessClient(Base):
+    """Client-reported metadata from authorized subscription requests."""
+
+    __tablename__ = "subscription_access_clients"
+    __table_args__ = (UniqueConstraint("link_id", "fingerprint", name="uq_subscription_link_client"),)
+
+    id = Column(Integer, primary_key=True)
+    link_id = Column(Integer, ForeignKey("subscription_access_links.id", ondelete="CASCADE"), nullable=False, index=True)
+    fingerprint = Column(String(64), nullable=False)
+    user_agent = Column(String(512), nullable=False)
+    client_name = Column(String(80), nullable=False)
+    client_type = Column(String(32), nullable=True)
+    device_name = Column(String(128), nullable=True)
+    device_os = Column(String(128), nullable=True)
+    device_id = Column(String(128), nullable=True)
+    last_ip = Column(String(45), nullable=True)
+    first_seen_at = Column(DateTime, nullable=False)
+    last_seen_at = Column(DateTime, nullable=False)
+    request_count = Column(Integer, nullable=False, default=1)
+    link = relationship("SubscriptionAccessLink", back_populates="clients")
 
 
 class MgmaSettings(Base):

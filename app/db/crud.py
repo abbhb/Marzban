@@ -651,6 +651,9 @@ def revoke_user_sub(db: Session, dbuser: User) -> User:
     Returns:
         User: The updated user object.
     """
+    from app.services.subscription_links import delete_all_links
+
+    delete_all_links(db, dbuser)
     dbuser.sub_revoked_at = datetime.utcnow()
     # The stable path identifies one complete subscription generation.  A
     # destructive subscription revoke rotates it together with every proxy

@@ -10,6 +10,7 @@ from app.models.mgma import MgmaIssueResponse, MgmaSettingsResponse, MgmaSetting
 from app.models.user import UserResponse, UserStatus
 from app.routers.subscription import build_subscription_response
 from app.services import subscription_rules, subscription_group_order
+from app.services.subscription_links import record_client
 from app.services.mgma import (
     MgmaConfigurationError,
     MgmaTokenRejected,
@@ -191,6 +192,7 @@ def mgma_subscription(
     user = UserResponse.model_validate(dbuser)
     if not token_generation_matches(db, dbuser.id, token):
         raise _not_found()
+    record_client(db, request, dbuser, user_agent)
     crud.update_user_sub(db, dbuser, user_agent)
     return build_subscription_response(
         user=user,
@@ -216,6 +218,7 @@ def mgma_subscription_with_client_type(
     user = UserResponse.model_validate(dbuser)
     if not token_generation_matches(db, dbuser.id, token):
         raise _not_found()
+    record_client(db, request, dbuser, user_agent, client_type)
     crud.update_user_sub(db, dbuser, user_agent)
     return build_subscription_response(
         user=user,

@@ -73,6 +73,7 @@ export const SubscriptionLinkField: FC<SubscriptionLinkFieldProps> = ({
   return (
     <InputGroup>
       <Input
+        aria-label={t("mgma.temporaryLink")}
         value={value}
         readOnly
         fontFamily="mono"

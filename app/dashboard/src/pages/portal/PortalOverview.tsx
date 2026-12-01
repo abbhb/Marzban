@@ -32,9 +32,6 @@ export const PortalOverview = () => {
     ? Math.min(100, (me.usage.used_traffic / limit) * 100)
     : 0;
   const active = me.usage.status === "active";
-  const canIssueMgma = Boolean(
-    me.user_id && ["active", "on_hold"].includes(me.usage.status || "")
-  );
 
   return (
     <VStack align="stretch" spacing="6">
@@ -85,7 +82,6 @@ export const PortalOverview = () => {
             <Button
               colorScheme="primary"
               onClick={() => navigate("/portal/access")}
-              isDisabled={!canIssueMgma}
             >
               {t("portal.getMgma")}
             </Button>

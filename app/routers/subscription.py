@@ -10,6 +10,7 @@ from app.models.user import SubscriptionUserResponse, UserResponse
 from app.services.external_subscriptions import load_external_overlays_for_user
 from app.services.subscription_rules import load_rules
 from app.services.subscription_group_order import load_group_order
+from app.services.subscription_links import record_client
 from app.services.plan_groups import load_for_user as load_plan_groups
 from app.services.cascades import CascadeError, resolve_for_user
 from app.subscription.shadowrocket import ShadowrocketConversionError
@@ -235,6 +236,7 @@ def user_subscription(
             )
         )
 
+    record_client(db, request, dbuser, user_agent)
     crud.update_user_sub(db, dbuser, user_agent)
     return build_subscription_response(
         user=user,
@@ -293,6 +295,8 @@ def user_subscription_with_client_type(
     user = _subscription_snapshot(request, dbuser)
 
     ephemeral = _is_mgma_authorized(request)
+    record_client(db, request, dbuser, user_agent, client_type)
+    crud.update_user_sub(db, dbuser, user_agent)
     return build_subscription_response(
         user=user,
         user_agent=user_agent,

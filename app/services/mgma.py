@@ -1,9 +1,11 @@
 """Core service for short-lived MGMA subscription URLs.
 
 The service intentionally separates the clear-text bearer token from database
-state: callers receive the clear text once, while only an HMAC-SHA256 digest is
-stored. Public routes should map every :class:`MgmaTokenRejected` to the same
-404 response and must never include the token in logs or response headers.
+state: legacy issuance returns clear text once and stores only an HMAC-SHA256
+digest. Managed portal links additionally keep encrypted bearers in their own
+table for explicit owner reveals. Public routes should map every
+:class:`MgmaTokenRejected` to the same 404 response and must never include the
+token in logs or response headers.
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.requests import Request
 
-from app.db.models import MgmaSettings, User
+from app.db.models import MgmaSettings, SubscriptionAccessLink, User
 from app.models.mgma import (
     MgmaAccessMode,
     MgmaSettingsResponse,
@@ -461,6 +463,9 @@ def regenerate_subscription(
     expires_at = issued_at + timedelta(seconds=ttl_seconds) if ttl_seconds else None
 
     try:
+        from app.services.subscription_links import delete_all_links
+
+        delete_all_links(db, user)
         user.sub_revoked_at = issued_at
         user.subscription_token = stable_token
         user.sub_access_token_digest = digest_token(token, pepper)
@@ -601,7 +606,15 @@ def token_generation_matches(
         subscription_token,
     ):
         return False
-    return hmac.compare_digest(current_digest or "", expected_digest)
+    if hmac.compare_digest(current_digest or "", expected_digest):
+        return True
+    return db.execute(
+        select(SubscriptionAccessLink.id).where(
+            SubscriptionAccessLink.user_id == user_id,
+            SubscriptionAccessLink.subscription_token == current_subscription_token,
+            SubscriptionAccessLink.token_digest == expected_digest,
+        )
+    ).first() is not None
 
 
 def validate_token(
@@ -633,6 +646,13 @@ def validate_token(
 
     user = db.query(User).filter(User.sub_access_token_digest == digest).first()
     current_time = _utc_naive(now)
+    if user is None:
+        from app.services.subscription_links import validate_link_token
+
+        return validate_link_token(
+            db, digest, current_time, settings,
+            consume=consume, expected_user_id=expected_user_id,
+        )
     if (
         user is None
         or (expected_user_id is not None and user.id != expected_user_id)
