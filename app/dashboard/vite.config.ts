@@ -27,6 +27,7 @@ const ROUTE_PROFILES = {
   admin: ["/src/pages/Dashboard.tsx"],
   "host-settings": ["/src/pages/Hosts.tsx"],
   "service-hosts": ["/src/pages/Nodes.tsx"],
+  "traffic-diagnostics": ["/src/pages/TrafficDiagnostics.tsx"],
   "admin-login": ["/src/pages/Login.tsx"],
   "portal-login": ["/src/pages/PortalLogin.tsx"],
   "portal-overview": [

@@ -64,7 +64,10 @@ export const Nodes = () => {
           {node && <HStack mt={3} flexWrap="wrap"><Badge colorScheme={node.status === "connected" ? "green" : node.status === "error" ? "red" : "gray"}>{t(`nodeModal.status.${node.status}`)}</Badge>
             <Badge>Xray {node.xray_version || "—"}</Badge><Badge>{t("nodeServices.inboundCount", { count: node.inbound_tags.length })}</Badge></HStack>}
         </Box>
-        {!nodeId && <Button as={Link} to="/nodes/new" colorScheme="primary">{t("nodes.addNode")}</Button>}
+        {!nodeId && <HStack flexWrap="wrap">
+          <Button as={Link} to="/nodes/traffic-diagnostics" variant="outline">{t("trafficDiagnostics.title")}</Button>
+          <Button as={Link} to="/nodes/new" colorScheme="primary">{t("nodes.addNode")}</Button>
+        </HStack>}
         {node && node.id !== 0 && <Button variant="outline" isLoading={reconnect.isLoading} isDisabled={saving || dirty} onClick={() => reconnect.mutate()}>{t("nodes.reconnect")}</Button>}
       </Flex>
       {query.isError && query.data && <Alert status="warning" borderRadius="xl" mb={4}><AlertIcon /><Text flex={1}>{t("nodeServices.refreshError")}</Text><Button onClick={() => query.refetch()}>{t("hostsPage.retry")}</Button></Alert>}

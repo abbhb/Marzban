@@ -1,3 +1,5 @@
+from os import pathsep
+
 from decouple import config
 from dotenv import load_dotenv
 
@@ -34,6 +36,11 @@ XRAY_ASSETS_PATH = config("XRAY_ASSETS_PATH", default="/usr/local/share/xray")
 XRAY_EXCLUDE_INBOUND_TAGS = config("XRAY_EXCLUDE_INBOUND_TAGS", default='').split()
 XRAY_SUBSCRIPTION_URL_PREFIX = config("XRAY_SUBSCRIPTION_URL_PREFIX", default="").strip("/")
 XRAY_SUBSCRIPTION_PATH = config("XRAY_SUBSCRIPTION_PATH", default="sub").strip("/")
+TRAFFIC_DIAGNOSTICS_ARCHIVE_DIRS = tuple(filter(None, (
+    directory.strip() for directory in config(
+        "TRAFFIC_DIAGNOSTICS_ARCHIVE_DIRS", default="/var/lib/marzban/traffic-diagnostics",
+    ).split(pathsep)
+)))
 
 TELEGRAM_API_TOKEN = config("TELEGRAM_API_TOKEN", default="")
 TELEGRAM_ADMIN_ID = config(
