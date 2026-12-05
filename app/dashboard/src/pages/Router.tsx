@@ -24,6 +24,9 @@ const Dashboard = lazy(() =>
 );
 const Hosts = lazy(() => import("./Hosts").then(({ Hosts }) => ({ default: Hosts })));
 const Nodes = lazy(() => import("./Nodes").then(({ Nodes }) => ({ default: Nodes })));
+const TrafficDiagnostics = lazy(() =>
+    import("./TrafficDiagnostics").then(({ TrafficDiagnostics }) => ({ default: TrafficDiagnostics }))
+);
 const AdminError = lazy(() =>
     import("./AdminError").then(({ AdminError }) => ({ default: AdminError }))
 );
@@ -119,6 +122,7 @@ export const preloadInitialRoute = async () => {
     }
     if (path === "/nodes" || path.startsWith("/nodes/")) {
         if (!getAuthToken()) return import("./Login");
+        if (path === "/nodes/traffic-diagnostics") return import("./TrafficDiagnostics");
         return import("./Nodes");
     }
     if (path === "/commerce") {
@@ -244,6 +248,12 @@ export const router = createHashRouter([
     {
         path: "/nodes/",
         element: routeElement(Nodes, false),
+        errorElement: routeElement(AdminError),
+        loader: fetchSudoAdminLoader,
+    },
+    {
+        path: "/nodes/traffic-diagnostics",
+        element: routeElement(TrafficDiagnostics),
         errorElement: routeElement(AdminError),
         loader: fetchSudoAdminLoader,
     },

@@ -1,0 +1,2 @@
+# A unified diff prefixes context lines with a space, including Go tabs.
+scripts/connection_observer/traffic.patch whitespace=-space-before-tab,-blank-at-eol
