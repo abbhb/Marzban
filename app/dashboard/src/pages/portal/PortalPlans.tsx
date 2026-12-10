@@ -11,24 +11,20 @@ import {
   Badge,
   Box,
   Button,
-  Card,
-  CardBody,
-  Divider,
+  Flex,
   Grid,
   Heading,
   HStack,
-  Icon,
   Spinner,
   Text,
   useDisclosure,
   useToast,
   VStack,
 } from "@chakra-ui/react";
-import { CheckCircleIcon } from "@heroicons/react/24/outline";
 import { BootReady } from "components/BootReady";
-import { LiquidSurface } from "components/LiquidSurface";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { portalFetch } from "service/http";
 import { PortalPurchaseResult, SubscriptionPlan } from "types/Commerce";
 import { formatBytes } from "utils/formatByte";
@@ -50,18 +46,21 @@ export const PortalPlans = () => {
     null
   );
   const [purchasingPlanId, setPurchasingPlanId] = useState<number | null>(null);
+  const [selectedDuration, setSelectedDuration] = useState<number | null>(null);
   const sortedPlans = useMemo(
     () => [...plans].sort((a, b) => a.price_minor - b.price_minor),
     [plans]
   );
-  const planGridMaxWidth =
-    sortedPlans.length <= 1
-      ? "440px"
-      : sortedPlans.length === 2
-      ? "900px"
-      : sortedPlans.length === 3
-      ? "1340px"
-      : "full";
+  const durations = useMemo(
+    () => [...new Set(plans.map((plan) => plan.duration_days))].sort((a, b) => a - b),
+    [plans]
+  );
+  const activeDuration =
+    durations.find((days) => days === selectedDuration) ?? null;
+  const visiblePlans =
+    activeDuration === null
+      ? sortedPlans
+      : sortedPlans.filter((plan) => plan.duration_days === activeDuration);
 
   useEffect(() => {
     void loadPlans();
@@ -119,45 +118,60 @@ export const PortalPlans = () => {
   };
 
   return (
-    <VStack align="stretch" spacing="6">
-      <Grid
-        templateColumns={{ base: "1fr", lg: "minmax(0, 1fr) auto" }}
-        gap="4"
-        alignItems="center"
-      >
-        <Box>
-          <Heading size="lg" letterSpacing="-.035em">
-            {t("portal.storeTitle")}
-          </Heading>
-          <Text mt="2" color="fg.muted">
-            {t("portal.storeSubtitle")}
-          </Text>
-        </Box>
-        <Box layerStyle="glassSubtle" rounded="2xl" px="5" py="3">
-          <Text fontSize="xs" color="fg.subtle">
+    <VStack align="stretch" spacing="5">
+      <Flex align="center" wrap="wrap" gap="3">
+        {durations.length > 1 && (
+          <Flex
+            role="group"
+            aria-label={t("portal.durationFilter")}
+            wrap="wrap"
+            gap="2"
+          >
+            {[null, ...durations].map((duration) => {
+              const selected = duration === activeDuration;
+              return (
+                <Button
+                  key={duration ?? "all"}
+                  variant="ghost"
+                  bg={selected ? "surface.active" : "portal.surface"}
+                  color={selected ? "portal.accent" : "fg.muted"}
+                  borderWidth="1px"
+                  borderColor={selected ? "transparent" : "border.subtle"}
+                  _hover={{ bg: "surface.hover" }}
+                  aria-pressed={selected}
+                  size="sm"
+                  minH="11"
+                  onClick={() => setSelectedDuration(duration)}
+                >
+                  {duration === null
+                    ? t("portal.allDurations")
+                    : t("portal.durationInDays", { count: duration })}
+                </Button>
+              );
+            })}
+          </Flex>
+        )}
+        <HStack
+          as={Link}
+          to="/portal/wallet"
+          ms="auto"
+          minH="11"
+          px="3"
+          py="2"
+          bg="portal.surface"
+          rounded="control"
+          borderWidth="1px"
+          borderColor="border.subtle"
+          _hover={{ bg: "portal.inset" }}
+        >
+          <Text fontSize="sm" color="fg.muted">
             {t("portal.walletBalance")}
           </Text>
-          <Text fontSize="xl" fontWeight="800">
+          <Text fontWeight="700" sx={{ fontVariantNumeric: "tabular-nums" }}>
             {money(me.wallet_balance_minor)}
           </Text>
-        </Box>
-      </Grid>
-
-      <Alert
-        status="warning"
-        variant="subtle"
-        rounded="2xl"
-        layerStyle="glassSubtle"
-        alignItems="start"
-      >
-        <AlertIcon mt="1" />
-        <Box>
-          <Text fontWeight="700">{t("portal.purchaseNoticeTitle")}</Text>
-          <AlertDescription>
-            {t("portal.purchaseOverwriteWarning")}
-          </AlertDescription>
-        </Box>
-      </Alert>
+        </HStack>
+      </Flex>
 
       {plansError && (
         <Alert status="error" rounded="2xl" alignItems="center">
@@ -182,114 +196,105 @@ export const PortalPlans = () => {
           <Spinner color="primary.500" />
         </VStack>
       ) : plansError && !sortedPlans.length ? null : !sortedPlans.length ? (
-        <Card variant="glass">
-          <CardBody py="16" textAlign="center">
-            <Text color="fg.muted">{t("portal.noAuthorizedPlan")}</Text>
-          </CardBody>
-        </Card>
+        <Box layerStyle="portalPanel" p="8" textAlign="center">
+          <Text color="fg.muted">{t("portal.noAuthorizedPlan")}</Text>
+        </Box>
       ) : (
         <Grid
-          w="full"
-          maxW={planGridMaxWidth}
-          mx="auto"
           templateColumns={{
             base: "minmax(0, 1fr)",
-            md: "repeat(auto-fit, minmax(280px, 1fr))",
+            md: "repeat(2, minmax(0, 1fr))",
+            xl: "repeat(3, minmax(0, 1fr))",
           }}
           gap="5"
           alignItems="stretch"
         >
-          {sortedPlans.map((plan) => {
+          {visiblePlans.map((plan) => {
             const isCurrent = me.subscription?.plan_id === plan.id;
             return (
-              <LiquidSurface
-                as={Card}
+              <Flex
+                as="article"
                 key={plan.id}
-                rounded="3xl"
-                overflow="hidden"
+                layerStyle="portalPanel"
+                borderColor={isCurrent ? "portal.accent" : "border.subtle"}
+                direction="column"
+                minW="0"
+                p={{ base: 5, md: 6 }}
+                gap="4"
               >
-                <Box
-                  h="2"
-                  bgGradient={
-                    isCurrent
-                      ? "linear(to-r, primary.400, cyan.300)"
-                      : "linear(to-r, primary.200, transparent)"
-                  }
-                />
-                <CardBody
-                  p={{ base: 6, md: 7 }}
-                  display="flex"
-                  flexDirection="column"
-                  h="full"
-                >
-                  <HStack justify="space-between" align="start">
-                    <Box>
-                      <Heading size="md">{plan.name}</Heading>
-                      <Text
-                        mt="2"
-                        color="fg.muted"
-                        fontSize="sm"
-                        minH={{ md: "42px" }}
-                      >
-                        {plan.description || t("portal.planDefaultDescription")}
-                      </Text>
-                    </Box>
-                    {isCurrent && (
-                      <Badge colorScheme="blue" rounded="full">
-                        {t("portal.currentPlan")}
-                      </Badge>
-                    )}
-                  </HStack>
-                  <HStack mt="7" align="baseline" spacing="2">
-                    <Text
-                      fontSize={{ base: "4xl", md: "5xl" }}
-                      lineHeight="1"
-                      fontWeight="850"
-                      letterSpacing="-.055em"
+                <Flex justify="space-between" align="start" gap="2" wrap="wrap">
+                  <Heading as="h2" size="md" overflowWrap="anywhere" minW="0">
+                    {plan.name}
+                  </Heading>
+                  {isCurrent && (
+                    <Badge
+                      bg="surface.active"
+                      color="portal.accent"
+                      rounded="full"
+                      px="2"
                     >
-                      {money(plan.price_minor)}
+                      {t("portal.currentPlan")}
+                    </Badge>
+                  )}
+                </Flex>
+                <Text
+                  fontSize={{ base: "3xl", md: "4xl" }}
+                  lineHeight="1.1"
+                  fontWeight="800"
+                  sx={{ fontVariantNumeric: "tabular-nums" }}
+                  letterSpacing="-.04em"
+                  overflowWrap="anywhere"
+                >
+                  {money(plan.price_minor)}
+                </Text>
+                <Grid
+                  as="dl"
+                  templateColumns="repeat(2, minmax(0, 1fr))"
+                  gap="3"
+                  bg="portal.inset"
+                  rounded="control"
+                  p="3"
+                >
+                  <Box>
+                    <Text as="dt" color="fg.muted" fontSize="sm">
+                      {t("portal.planAllowance")}
                     </Text>
-                    <Text color="fg.subtle">
-                      / {plan.duration_days} {t("portal.days")}
+                    <Text as="dd" fontWeight="700" overflowWrap="anywhere">
+                      {plan.data_limit
+                        ? formatBytes(plan.data_limit)
+                        : t("portal.unlimited")}
                     </Text>
-                  </HStack>
+                  </Box>
+                  <Box>
+                    <Text as="dt" color="fg.muted" fontSize="sm">
+                      {t("portal.planDuration")}
+                    </Text>
+                    <Text as="dd" fontWeight="700" overflowWrap="anywhere">
+                      {t("portal.durationInDays", { count: plan.duration_days })}
+                    </Text>
+                  </Box>
+                </Grid>
+                {plan.description && (
+                  <Text
+                    color="fg.muted"
+                    whiteSpace="pre-line"
+                    overflowWrap="anywhere"
+                  >
+                    {plan.description}
+                  </Text>
+                )}
+                <Box mt="auto" pt="1">
                   <Button
-                    mt="6"
-                    w="full"
                     colorScheme="primary"
-                    size="lg"
+                    w="full"
+                    minH="11"
                     onClick={() => choosePlan(plan)}
                     isLoading={purchasingPlanId === plan.id}
                   >
                     {isCurrent ? t("portal.purchaseAgain") : t("portal.buyNow")}
                   </Button>
-                  <Divider my="6" borderColor="border.glass" />
-                  <VStack align="stretch" spacing="4" flex="1">
-                    <HStack align="start">
-                      <Icon as={CheckCircleIcon} color="teal.400" mt=".5" />
-                      <Text>
-                        {t("portal.planTrafficFeature", {
-                          amount: plan.data_limit
-                            ? formatBytes(plan.data_limit)
-                            : t("portal.unlimited"),
-                        })}
-                      </Text>
-                    </HStack>
-                    <HStack align="start">
-                      <Icon as={CheckCircleIcon} color="teal.400" mt=".5" />
-                      <Text>
-                        {t("portal.planDurationFeature", {
-                          days: plan.duration_days,
-                        })}
-                      </Text>
-                    </HStack>
-                    <HStack align="start">
-                      <Icon as={CheckCircleIcon} color="teal.400" mt=".5" />
-                      <Text>{t("portal.planActivationFeature")}</Text>
-                    </HStack>
-                  </VStack>
-                </CardBody>
-              </LiquidSurface>
+                </Box>
+              </Flex>
             );
           })}
         </Grid>
@@ -304,23 +309,25 @@ export const PortalPlans = () => {
         closeOnOverlayClick={purchasingPlanId === null}
       >
         <AlertDialogOverlay backdropFilter="var(--marzban-overlay-filter)">
-          <AlertDialogContent layerStyle="glass" rounded="3xl" mx="4">
+          <AlertDialogContent layerStyle="portalPanel" mx="4">
             <AlertDialogHeader>
               {t("portal.confirmPurchaseTitle")}
             </AlertDialogHeader>
             <AlertDialogBody>
-              <Text>
+              <Text overflowWrap="anywhere">
                 {t("portal.confirmPurchaseDescription", {
                   plan: selectedPlan?.name,
                   price: selectedPlan ? money(selectedPlan.price_minor) : "",
                 })}
               </Text>
-              <Alert mt="4" status="warning" rounded="xl">
-                <AlertIcon />
-                <AlertDescription>
-                  {t("portal.purchaseOverwriteWarning")}
-                </AlertDescription>
-              </Alert>
+              {(me.subscription || me.user_id != null) && (
+                <Alert mt="4" status="warning" rounded="control">
+                  <AlertIcon />
+                  <AlertDescription>
+                    {t("portal.purchaseOverwriteWarning")}
+                  </AlertDescription>
+                </Alert>
+              )}
             </AlertDialogBody>
             <AlertDialogFooter gap="3">
               <Button

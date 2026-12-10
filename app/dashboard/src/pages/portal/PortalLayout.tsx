@@ -31,7 +31,6 @@ import {
 import { Footer } from "components/Footer";
 import { LogoIcon } from "components/AuthShell";
 import { Language } from "components/Language";
-import { LiquidSurface } from "components/LiquidSurface";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -63,6 +62,9 @@ const LogoutIcon = chakra(ArrowLeftOnRectangleIcon, iconStyle);
 const MenuIcon = chakra(Bars3Icon, iconStyle);
 const DarkIcon = chakra(MoonIcon, iconStyle);
 const LightIcon = chakra(SunIcon, iconStyle);
+const sidebarWidth = "232px";
+const portalMaxWidth = "1280px";
+const contentPadding = { base: 4, md: 8 };
 
 type PortalContext = {
   me: PortalAccount;
@@ -94,7 +96,6 @@ const navigation = [
 
 const pageTitles: Record<string, string> = {
   "/portal": "portal.overviewTitle",
-  "/portal/": "portal.overviewTitle",
   "/portal/plans": "portal.storeTitle",
   "/portal/access": "portal.accessTitle",
   "/portal/external-subscriptions": "commerce.privateExternalTitle",
@@ -107,10 +108,9 @@ const PortalNavigation = ({ onNavigate }: { onNavigate?: () => void }) => {
   return (
     <VStack
       as="nav"
-      spacing="2"
+      spacing="1"
       align="stretch"
       aria-label={t("portal.primaryNavigation")}
-      className="liquid-sidebar-navigation"
     >
       {navigation.map(({ to, key, icon: Icon, end }) => (
         <Button
@@ -120,18 +120,24 @@ const PortalNavigation = ({ onNavigate }: { onNavigate?: () => void }) => {
           end={end}
           justifyContent="flex-start"
           minH="11"
-          px="4"
+          h="auto"
+          px="3"
+          py="2"
+          whiteSpace="normal"
+          textAlign="start"
           leftIcon={<Icon />}
           variant="ghost"
-          className="liquid-nav-item"
           color="fg.muted"
-          _hover={{ color: "fg.default" }}
+          _hover={{ bg: "portal.inset", color: "fg.default" }}
           _activeLink={{
-            color: "primary.600",
+            bg: "surface.active",
+            color: "portal.accent",
           }}
           onClick={onNavigate}
         >
-          {t(key)}
+          <Text as="span" overflowWrap="anywhere">
+            {t(key)}
+          </Text>
         </Button>
       ))}
     </VStack>
@@ -216,7 +222,8 @@ export const PortalLayout = () => {
     }));
   }, []);
 
-  const title = t(pageTitles[location.pathname] || "portal.dashboardTitle");
+  const pathname = location.pathname.replace(/\/$/, "");
+  const title = t(pageTitles[pathname] || "portal.dashboardTitle");
   const context = useMemo(
     () => ({
       me,
@@ -245,72 +252,60 @@ export const PortalLayout = () => {
   );
 
   const sidebar = (
-    <VStack
-      h="full"
-      align="stretch"
-      spacing="6"
-      className="liquid-sidebar-stack"
-    >
-      <HStack px="3" spacing="3">
-        <Box transform="scale(.72)" transformOrigin="left center" w="10" h="10">
+    <VStack minH="full" align="stretch" spacing="6">
+      <HStack px="2" spacing="2" minH="10">
+        <Box transform="scale(.72)" w="10" h="10" flexShrink={0}>
           <LogoIcon />
         </Box>
-        <Box>
-          <Text fontWeight="700" letterSpacing="-.02em">
-            {t("portal.portalName")}
-          </Text>
-          <Text fontSize="xs" color="fg.subtle">
-            {t("portal.portalTagline")}
-          </Text>
-        </Box>
+        <Text fontWeight="700" overflowWrap="anywhere">
+          {t("portal.portalName")}
+        </Text>
       </HStack>
       <PortalNavigation onNavigate={mobileNav.onClose} />
-      <Box flex="1" />
-      <Box layerStyle="glassSubtle" rounded="2xl" p="3">
-        <Text fontSize="sm" fontWeight="600" noOfLines={1}>
+      <VStack
+        mt="auto"
+        pt="4"
+        align="stretch"
+        spacing="2"
+        borderTopWidth="1px"
+        borderColor="border.subtle"
+      >
+        <Text px="3" fontSize="sm" fontWeight="600" overflowWrap="anywhere">
           {me.username}
         </Text>
-        <Text fontSize="xs" color="fg.subtle" noOfLines={1}>
-          {me.subscription?.plan_name || t("portal.noPlan")}
-        </Text>
-      </Box>
-      <Button
-        variant="ghost"
-        className="liquid-sidebar-logout"
-        justifyContent="flex-start"
-        minH="11"
-        leftIcon={<LogoutIcon />}
-        color="fg.muted"
-        onClick={logout}
-      >
-        {t("header.logout")}
-      </Button>
+        <Button
+          variant="ghost"
+          justifyContent="flex-start"
+          minH="11"
+          px="3"
+          leftIcon={<LogoutIcon />}
+          color="fg.muted"
+          onClick={logout}
+        >
+          {t("header.logout")}
+        </Button>
+      </VStack>
     </VStack>
   );
 
   return (
-    <Flex minH="100vh" className="portal-canvas">
+    <Flex minH="100vh" bg="portal.canvas">
       <Box
         as="aside"
         display={{ base: "none", lg: "block" }}
         position="fixed"
         insetInlineStart="0"
         top="0"
-        w="260px"
+        w={sidebarWidth}
         h="100vh"
-        p="4"
+        p="5"
         zIndex="20"
+        overflowY="auto"
+        bg="portal.surface"
+        borderInlineEndWidth="1px"
+        borderColor="border.subtle"
       >
-        <LiquidSurface
-          tone="glass"
-          bg="surface.sidebar"
-          className="glass-surface liquid-shell-surface liquid-sidebar-surface"
-          rounded="3xl"
-          h="full"
-          p="4"
-        >
-          {sidebar}
-        </LiquidSurface>
+        {sidebar}
       </Box>
 
       <Drawer
@@ -321,46 +316,37 @@ export const PortalLayout = () => {
         <DrawerOverlay backdropFilter="var(--marzban-overlay-filter)" />
         <DrawerContent
           aria-label={t("portal.primaryNavigation")}
-          bg="transparent"
-          boxShadow="none"
-          p="3"
+          bg="portal.surface"
+          p="5"
         >
-          <LiquidSurface
-            tone="glass"
-            bg="surface.sidebar"
-            className="glass-surface liquid-shell-surface liquid-sidebar-surface"
-            rounded="3xl"
-            h="full"
-            p="4"
-          >
-            <DrawerCloseButton
-              aria-label={t("close")}
-              top="5"
-              insetInlineEnd="5"
-              minW="11"
-              minH="11"
-            />
-            <DrawerBody p="0" pt="2">
-              {sidebar}
-            </DrawerBody>
-          </LiquidSurface>
+          <DrawerCloseButton
+            aria-label={t("close")}
+            top="5"
+            minW="11"
+            minH="11"
+          />
+          <DrawerBody p="0">{sidebar}</DrawerBody>
         </DrawerContent>
       </Drawer>
 
-      <Box flex="1" minW="0" ms={{ base: 0, lg: "260px" }}>
-        <LiquidSurface
+      <Box flex="1" minW="0" ms={{ base: 0, lg: sidebarWidth }}>
+        <Box
           as="header"
-          tone="glass"
-          className="glass-surface liquid-topbar"
           position="sticky"
           top="0"
           zIndex="10"
-          minH="72px"
-          px={{ base: 4, md: 7 }}
-          overflow="visible"
+          bg="portal.canvas"
+          borderBottomWidth="1px"
+          borderColor="border.subtle"
         >
-          <HStack minH="72px" justify="space-between">
-            <HStack spacing="3">
+          <HStack
+            minH={{ base: "64px", md: "76px" }}
+            maxW={portalMaxWidth}
+            mx="auto"
+            px={contentPadding}
+            justify="space-between"
+          >
+            <HStack spacing="2" minW="0">
               <IconButton
                 display={{ base: "inline-flex", lg: "none" }}
                 aria-label={t("portal.openNavigation")}
@@ -370,25 +356,17 @@ export const PortalLayout = () => {
                 variant="ghost"
                 onClick={mobileNav.onOpen}
               />
-              <Box>
-                <Text
-                  as="h1"
-                  fontWeight="700"
-                  fontSize={{ base: "lg", md: "xl" }}
-                  letterSpacing="-.025em"
-                >
-                  {title}
-                </Text>
-                <Text
-                  display={{ base: "none", md: "block" }}
-                  fontSize="xs"
-                  color="fg.subtle"
-                >
-                  {t("portal.signedInAs", { username: me.username })}
-                </Text>
-              </Box>
+              <Text
+                as="h1"
+                fontWeight="750"
+                fontSize={{ base: "lg", md: "2xl" }}
+                letterSpacing="-.025em"
+                overflowWrap="anywhere"
+              >
+                {title}
+              </Text>
             </HStack>
-            <HStack>
+            <HStack flexShrink={0} spacing="1">
               <Language />
               <IconButton
                 aria-label={t("portal.switchTheme")}
@@ -400,13 +378,18 @@ export const PortalLayout = () => {
               />
             </HStack>
           </HStack>
-        </LiquidSurface>
+        </Box>
 
-        <Box as="main" px={{ base: 4, md: 7 }} pt={{ base: 5, md: 7 }} pb="8">
-          <Box maxW="1440px" mx="auto" className="liquid-page-enter">
-            <Outlet context={context} />
-            <Footer mt="10" />
-          </Box>
+        <Box
+          as="main"
+          maxW={portalMaxWidth}
+          mx="auto"
+          px={contentPadding}
+          pt={{ base: 5, md: 8 }}
+          pb="8"
+        >
+          <Outlet context={context} />
+          <Footer mt="10" />
         </Box>
       </Box>
     </Flex>

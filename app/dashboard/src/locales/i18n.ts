@@ -5,7 +5,6 @@ import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import HttpApi from "i18next-http-backend";
 import { initReactI18next } from "react-i18next";
-import { version as dashboardVersion } from "../../package.json";
 
 const syncDocumentLanguage = (lng: string) => {
     document.documentElement.lang = lng;
@@ -43,10 +42,10 @@ export const i18nReady = new Promise<void>((resolve, reject) => {
                     import.meta.env.BASE_URL,
                     `statics/locales/{{lng}}.json`,
                 ]),
-                // The versioned URL makes the stable public filename safe to
-                // cache while still replacing it on every dashboard release.
+                // Locale paths stay stable across builds. Use their content
+                // version so the UI and translation changes arrive together.
                 queryStringParams: {
-                    v: dashboardVersion,
+                    v: __LOCALE_ASSET_VERSION__,
                 },
             },
         },

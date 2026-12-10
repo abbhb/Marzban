@@ -73,9 +73,8 @@ export const PortalAccess = () => {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const cancelRegenerateRef = useRef<HTMLButtonElement>(null);
   const regenerateDialog = useDisclosure();
-  const canCreate = Boolean(
-    me.user_id && ["active", "on_hold"].includes(me.usage.status || "")
-  );
+  // Usage status is populated as soon as the first purchase creates a proxy user.
+  const canCreate = me.usage.status === "active" || me.usage.status === "on_hold";
   const linkName = (link: SubscriptionLink) =>
     link.id === 0
       ? t("subscriptionLinks.legacyLink")

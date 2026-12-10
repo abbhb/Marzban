@@ -1,4 +1,7 @@
 import react from "@vitejs/plugin-react";
+import { createHash } from "crypto";
+import { readFileSync, readdirSync } from "fs";
+import { resolve } from "path";
 import { gzipSync } from "zlib";
 import { defineConfig, Plugin, splitVendorChunkPlugin } from "vite";
 import svgr from "vite-plugin-svgr";
@@ -243,8 +246,20 @@ const initialBundleBudget = (): Plugin => ({
   },
 });
 
+const localeDirectory = resolve(__dirname, "public/statics/locales");
+const localeFiles = readdirSync(localeDirectory)
+  .filter((file) => file.endsWith(".json"))
+  .sort();
+const localeHash = createHash("sha256");
+for (const file of localeFiles) {
+  localeHash.update(file).update(readFileSync(resolve(localeDirectory, file)));
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
+  define: {
+    __LOCALE_ASSET_VERSION__: JSON.stringify(localeHash.digest("hex").slice(0, 12)),
+  },
   plugins: [
     tsconfigPaths(),
     react({

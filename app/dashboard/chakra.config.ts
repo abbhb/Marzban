@@ -77,6 +77,10 @@ export const theme = extendTheme({
   semanticTokens: {
     colors: {
       "app.canvas": { default: "#eaf1fa", _dark: "#080d16" },
+      "portal.canvas": { default: "#f6f8fc", _dark: "#0f1623" },
+      "portal.surface": { default: "#ffffff", _dark: "#182233" },
+      "portal.inset": { default: "#eff3f9", _dark: "#222f43" },
+      "portal.accent": { default: "#1d4ea5", _dark: "#93c5fd" },
       "surface.glass": {
         default: "rgba(255, 255, 255, 0.58)",
         _dark: "rgba(11, 18, 31, 0.64)",
@@ -176,6 +180,12 @@ export const theme = extendTheme({
     },
   },
   layerStyles: {
+    portalPanel: {
+      bg: "portal.surface",
+      borderWidth: "1px",
+      borderColor: "border.subtle",
+      borderRadius: "panel",
+    },
     glass: {
       ...ambientReflection,
       bg: "surface.glass",
